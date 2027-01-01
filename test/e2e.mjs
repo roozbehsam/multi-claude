@@ -71,7 +71,16 @@ try {
     await type('api auth', 'python3 -q'); await wait(2500); await until('an interactive program is idle', 'api auth', t => t.state === 'idle' && t.text.includes('>>>')); await type('api auth', 'exit()');
     await click('api auth', 2); await call('Input.insertText', { text: 'auth v2' }); await key('Enter');
     await type('checkout bug', 'cd ..'); await wait(1500);
+    const size = () => js(`[getComputedStyle(document.querySelector('.focus .xterm-rows')).fontSize, getComputedStyle(document.querySelector('.focus .head')).fontSize, document.querySelector('#bar').offsetHeight].join()`);
+    const sized = async (what, want) => { const got = await size(), ok = got === want; if (!ok) failed++; console.log(ok ? 'ok   ' : 'FAIL ', what, got); };
+    const ctrl = async (k, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, modifiers: 2 }); await wait(300); };
+    await sized('normal text size', '15.5px,13px,28');
+    await js(`document.querySelector('#bigger').click()`); await ctrl('=', 'Equal', 187); await sized('A+ and Ctrl+= make text bigger', '18.6px,15.6px,34');
+    await ctrl('0', 'Digit0', 48); await sized('Ctrl+0 resets it', '15.5px,13px,28');
+    await js(`document.querySelector('#smaller').click()`); await ctrl('-', 'Minus', 189); await sized('A− and Ctrl+- make text smaller', '12.4px,10.4px,22');
+    await ctrl('0', 'Digit0', 48); for (let i = 0; i < 5; i++) await ctrl('=', 'Equal', 187); await shot('bigger.png');
     await quit(); await launch(); await wait(1500);
+    await sized('keeps the text size', '23.25px,19.5px,42');
     await until('keeps the name', 'auth v2', t => t.state === 'idle');
     await type('checkout bug', 'pwd'); await until('keeps the folder', 'checkout bug', t => /\/work\n/.test(t.text));
     await js(`document.querySelector('#add').click()`); await until('+ opens a shell in the same folder', 'work', t => t.focus);

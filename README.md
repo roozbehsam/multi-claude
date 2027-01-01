@@ -39,6 +39,7 @@ Multi Claude puts every session in one full-screen window. The one you are using
 - **One status line for everything.** Git branch, folder, context use and model of the big window, plus your 5-hour and 7-day limits. [Needs a small setup step](#status-line).
 - **Context warning.** A small window shows its context use once it reaches 80%.
 - **Attention count.** The window title shows how many sessions need you, and the taskbar entry flashes when a new one does.
+- **Text size.** Make all text bigger or smaller with the A− and A+ buttons or the keyboard. The size is remembered.
 - **Named windows.** Double-click a name to change it. Names, folders and layout are restored the next time you start the app.
 - **Real terminals.** Every window is your normal shell, so other commands work too, and long ones also turn green when they end.
 
@@ -106,6 +107,7 @@ fi
 | <kbd>F2</kbd> | Rename window |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd> | Copy / paste |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | New line in the prompt |
+| <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | Bigger text / smaller text / normal size |
 | <kbd>F11</kbd> | Full screen on or off |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> | Quit |
 

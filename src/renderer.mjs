@@ -22,7 +22,7 @@ const THEMES = {
   error: palette('#a8201a', '#ffe9e6', ['#8c1712', '#ffd0ca', '#d5f5df', '#ffe5a3', '#dbe9ff', '#f5dcff', '#d3f5f9', '#ffe9e6', '#8c1712', '#ffdcd8', '#e4fbeb', '#ffeebf', '#e8f1ff', '#faeaff', '#e4fafd', '#ffffff']),
 };
 
-let wins = [], focus = null, mode = 'inplace', home = '', limits = {}, ready = false;
+let wins = [], focus = null, mode = 'inplace', font = 100, home = '', limits = {}, ready = false;
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
 
 // ---- windows ----
@@ -84,7 +84,7 @@ function rename(w) {
   i.onblur = () => end(true);
   i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); };
 }
-const save = () => ready && api.save({ mode, focus: wins.indexOf(focus), windows: wins.map(w => ({ name: w.name, cwd: w.cwd })) });
+const save = () => ready && api.save({ mode, font, focus: wins.indexOf(focus), windows: wins.map(w => ({ name: w.name, cwd: w.cwd })) });
 
 // ---- drawing ----
 function set(w, s) {
@@ -101,9 +101,9 @@ function draw(w) {
 function place() {
   const W = wall.clientWidth + GAP, H = wall.clientHeight + GAP;
   layout(mode, wins.length, wins.indexOf(focus), W, H).forEach((r, i) => {
-    const w = wins[i], x = Math.round(r.x), y = Math.round(r.y), size = w === focus ? BIG : SMALL;
+    const w = wins[i], x = Math.round(r.x), y = Math.round(r.y), size = (w === focus ? BIG : SMALL) * font / 100;
     Object.assign(w.el.style, { left: x + 'px', top: y + 'px', width: Math.round(r.x + r.w) - x - GAP + 'px', height: Math.round(r.y + r.h) - y - GAP + 'px' });
-    if (w.term.options.fontSize !== size) { w.term.options.fontSize = size; w.term.options.lineHeight = size === BIG ? 1.15 : 1; }
+    if (w.term.options.fontSize !== size) { w.term.options.fontSize = size; w.term.options.lineHeight = w === focus ? 1.15 : 1; }
     const { cols, rows } = w.term; w.fit.fit();
     if (!w.started) start(w); else if (cols !== w.term.cols || rows !== w.term.rows) api.resize(w.id, w.term.cols, w.term.rows);
   });
@@ -166,6 +166,11 @@ function keys(e, w) {
   if (e.key === 'F3') return act(() => { const i = nextIndex(wins.map(x => x.s), wins.indexOf(focus)); if (i >= 0) setFocus(wins[i]); });
   if (e.key === 'F11') return act(() => api.fullscreen());
   if (e.ctrlKey && e.key === 'Tab') return act(() => setFocus(wins[(wins.indexOf(focus) + (e.shiftKey ? -1 : 1) + wins.length) % wins.length]));
+  if (e.ctrlKey && !e.altKey) { // Ctrl+Shift+- stays with the terminal: it is undo in shells and Claude
+    if (e.key === '+' || e.key === '=') return act(() => setFont(font + 10));
+    if (e.key === '-') return act(() => setFont(font - 10));
+    if (e.key === '0') return act(() => setFont(100));
+  }
   if (e.altKey && !e.ctrlKey && /^[0-9]$/.test(e.key)) return act(() => { const t = wins[(+e.key + 9) % 10]; if (t) setFocus(t); });
   if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey) { e.preventDefault(); if (down) api.input(w.id, '\x1b\r'); return false; } // new line in prompts that support it, such as Claude's
   if (cs && k === 't') return act(openNew);
@@ -178,11 +183,20 @@ function keys(e, w) {
 
 function setMode(m) { mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); if (focus) { place(); focus.term.focus(); } save(); }
 document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+// Text size in percent, for the terminals, the window names and the bottom bar
+function setFont(p) {
+  font = Math.max(60, Math.min(200, Math.round(p) || 100));
+  document.documentElement.style.setProperty('--zoom', font / 100);
+  $('#smaller').title = `Smaller text (Ctrl+-), now ${font}%`; $('#bigger').title = `Bigger text (Ctrl++), now ${font}%`;
+  if (focus) { place(); focus.term.focus(); } save();
+}
+$('#smaller').onclick = () => setFont(font - 10);
+$('#bigger').onclick = () => setFont(font + 10);
 $('#add').onclick = openNew;
 
 const { saved, home: h } = await api.load();
 home = h; await document.fonts.ready;
-setMode(saved.mode === 'rail' ? 'rail' : 'inplace');
+setMode(saved.mode === 'rail' ? 'rail' : 'inplace'); setFont(saved.font ?? 100);
 for (const w of saved.windows || []) open(w);
 ready = true;
 if (!wins.length) open({ cwd: home });
