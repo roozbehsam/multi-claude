@@ -1,0 +1,8 @@
+#!/bin/sh
+here=$(dirname "$(dirname "$(readlink -f "$0")")")
+dist="$here/node_modules/electron/dist"
+# Chromium's sandbox helper only works when root owns it with the setuid bit; Ubuntu blocks the alternative.
+if [ -u "$dist/chrome-sandbox" ] && [ "$(stat -c %u "$dist/chrome-sandbox")" = 0 ]; then
+  exec "$dist/electron" "$here" "$@"
+fi
+exec "$dist/electron" "$here" --no-sandbox "$@"

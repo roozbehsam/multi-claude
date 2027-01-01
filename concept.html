@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi Claude concept</title>
+<style>
+:root{--gap:2px;--ui:system-ui,"Ubuntu","Segoe UI",sans-serif;--mono:"JetBrains Mono","Ubuntu Mono","DejaVu Sans Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0c0e11;overflow:hidden;font-family:var(--ui);display:flex;flex-direction:column}
+#wall{position:relative;flex:1;min-height:0;overflow:hidden}
+
+.win{position:absolute;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;
+  background:var(--bg);color:var(--fg);
+  transition:left .28s cubic-bezier(.2,.8,.2,1),top .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1),height .28s cubic-bezier(.2,.8,.2,1),background-color .5s,color .5s}
+.win[data-state=idle]   {--bg:#15181d;--fg:#b9c0ca;--dim:#7d8693;--hi:#e8ecf1;--add:#79c08f;--act:#8fb4e8}
+.win[data-state=working]{--bg:#e8eef3;--fg:#2a333d;--dim:#586573;--hi:#0b1016;--add:#1c6b3a;--act:#1f56a3}
+.win[data-state=done]   {--bg:#0f4a39;--fg:#c9e6da;--dim:#93c2ae;--hi:#ffffff;--add:#8fe3b4;--act:#b5dcf5}
+.win[data-state=waiting]{--bg:#f0ac2b;--fg:#35230a;--dim:#5b3d0c;--hi:#1a1003;--add:#1f4a1c;--act:#173e78}
+.win.focus{cursor:text}
+.win[data-state=error]  {--bg:#a8201a;--fg:#ffe3df;--dim:#ffc4bc;--hi:#ffffff;--add:#ffe3df;--act:#ffffff}
+
+.head{flex:none;display:flex;align-items:center;gap:8px;height:24px;padding:0 10px;font-size:12px;line-height:24px}
+.name{color:var(--hi);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;cursor:text}
+.status{margin-left:auto;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.win[data-state=waiting] .status,.win[data-state=done] .status,.win[data-state=error] .status{color:var(--hi);font-weight:600}
+.close{border:0;background:none;color:var(--dim);font:inherit;padding:0 2px;cursor:pointer;display:none}
+.win:hover .close,.close:focus-visible{display:block}
+.close:hover{color:var(--hi)}
+.rename{font:inherit;font-weight:600;line-height:18px;height:20px;width:100%;min-width:0;color:var(--hi);background:transparent;border:0;border-bottom:1px solid var(--hi);outline:0;padding:0}
+.focus .head{height:30px;font-size:13px;padding:0 16px}
+
+.term{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px 8px;
+  font:7.5px/1.4 var(--mono);transition:font-size .28s;overflow:hidden}
+.focus .term{font-size:14px;line-height:1.5;padding:0 16px 14px}
+.term>div{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.4em}
+.u{color:var(--hi);font-weight:700}.t{color:var(--act)}.r{color:var(--dim)}.a{color:var(--add)}.s{color:var(--fg)}
+.live{color:var(--dim)}
+.prompt{color:var(--hi);border-top:1px solid color-mix(in srgb,var(--fg) 22%,transparent);margin-top:.5em;padding-top:.45em}
+.focus .prompt::after{content:"";display:inline-block;width:.55em;height:1.1em;background:var(--hi);vertical-align:-.2em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+#bar{flex:none;display:flex;align-items:center;gap:8px 14px;height:28px;padding:0 10px;background:#15181d;font:12.5px/1 var(--mono);white-space:nowrap;overflow:hidden}
+#here,#acct{display:flex;gap:10px;min-width:0}
+#acct{margin-left:auto}
+.g{color:#79c08f}.y{color:#e0bd55}.rd{color:#ff8a80}.c{color:#6cc5d1}.o{color:#ff9640}.hot{background:#a8201a;color:#fff;font-weight:700}
+#bar .lay{display:flex;gap:2px;flex:none}
+#bar .lay button{border:0;background:none;padding:4px 5px;border-radius:3px;cursor:pointer;color:#7d8693;display:flex}
+#bar .lay button:hover{color:#e8ecf1}
+#bar .lay button[aria-pressed=true]{color:#0c0e11;background:#c9d1da}
+#bar svg{width:20px;height:13px;fill:currentColor}
+@media(max-width:900px){#bar{flex-wrap:wrap;height:auto;padding:6px 10px}}
+#demo{flex:none;display:flex;align-items:center;gap:20px;min-height:64px;padding:10px 16px;background:#0c0e11;color:#b9c0ca;font-size:14px;border-top:1px solid #242a32}
+#caption{flex:1;min-width:0;line-height:1.4;max-width:88ch}
+#caption b{color:#fff}
+#demo .grp{display:flex;gap:6px;flex:none}
+#demo button{font:inherit;font-size:13px;color:#dbe1e8;background:#1d2229;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+#demo button:hover{background:#2b323b}
+#demo button.main{background:#e8eef3;color:#0c0e11;font-weight:600}
+#demo button.main:hover{background:#fff}
+button:focus-visible{outline:2px solid #8fb4e8;outline-offset:2px}
+@media(max-width:900px){#demo{flex-wrap:wrap;gap:10px}#caption{flex-basis:100%}#demo .grp{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="wall" aria-label="Terminal windows"></main>
+<div id="bar">
+  <div id="here"></div><div id="acct"></div>
+  <div class="lay" role="group" aria-label="Layout">
+    <button data-mode="inplace" title="Grow in place" aria-label="Grow in place"><svg viewBox="0 0 20 13"><path d="M0 0h4v8H0zM5 0h10v8H5zM16 0h4v8h-4zM0 9h6v4H0zM7 9h6v4H7zM14 9h6v4h-6z" fill-rule="nonzero"/></svg></button>
+    <button data-mode="rail" title="Big on the left" aria-label="Big on the left"><svg viewBox="0 0 20 13"><path d="M0 0h12v13H0zM13 0h7v3.6h-7zM13 4.7h7v3.6h-7zM13 9.4h7V13h-7z"/></svg></button>
+  </div>
+</div>
+<footer id="demo">
+  <div id="caption" aria-live="polite"></div>
+  <div class="grp"><button id="back">Back</button><button id="next" class="main">Next</button></div>
+  <div class="grp"><button id="add">New window</button><button id="reset">Restart demo</button></div>
+</footer>
+<script>
+const $=s=>document.querySelector(s), wall=$('#wall');
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+// name, prompt, starting state, seconds of work left, files it touches
+const SEED=[
+ ['api auth','Move the session check into middleware','working',150,['src/middleware/session.ts','src/routes/login.ts','test/session.test.ts']],
+ ['checkout bug','Find why the cart total is wrong after a coupon','working',45,['src/cart/total.ts','src/cart/coupon.ts','test/cart.test.ts']],
+ ['landing page','Make the hero section work on small phones','done',0,['pages/index.html','styles/hero.css']],
+ ['db migration','Add a workspace_id column to projects','waiting',60,['migrations/014_workspace.sql','src/models/project.ts']],
+ ['docs','Rewrite the setup guide for new contributors','idle',0,['docs/setup.md','README.md']],
+ ['search','Add fuzzy matching to the search box','working',210,['src/search/index.ts','src/search/score.ts','test/search.test.ts']],
+ ['mobile app','Fix the keyboard covering the input field','working',95,['app/screens/Chat.tsx','app/hooks/useKeyboard.ts']],
+ ['ci pipeline','Cache dependencies between runs','working',180,['.github/workflows/ci.yml','scripts/cache.sh']],
+ ['email templates','Convert the receipts to the new layout','error',90,['emails/receipt.html','emails/base.html']],
+ ['refactor billing','Split billing.ts into smaller modules','working',260,['src/billing/invoice.ts','src/billing/plan.ts','src/billing/tax.ts']],
+];
+let wins=[],focus=null,mode='inplace',step=0,uid=0;
+
+function steps(f){
+  return pick([
+    [['t',`● Read(${f})`],['r','  ⎿  Read the whole file']],
+    [['t',`● Update(${f})`],['a','  + const next = resolve(input)'],['a','  + if (!next) return fallback']],
+    [['t','● Bash(npm test)'],['r','  ⎿  Running the test suite…']],
+    [['t',`● Search(pattern: "resolve")`],['r',`  ⎿  Found in ${f}`]],
+    [['s',`● Next I'll update ${f} so both callers share the same path.`]],
+    [['s','● That covers the main case. Checking the edge cases now.']],
+  ]);
+}
+function make(name,task,state,left,files){
+  const w={id:++uid,name,task,state,left,files,log:[],buf:'',t:state==='working'?20+Math.floor(Math.random()*90):0,since:0,wait:1};
+  if(task){w.log.push(['u','> '+task],['','']);for(let i=0;i<28;i++)w.log.push(...steps(pick(files)))}
+  if(state==='done'||(state==='idle'&&task))w.log.push(['',''],['s','● Done. The change is in place and ready for you to look at.']);
+  if(state==='waiting')ask(w);
+  if(state==='error')fail(w,'api');
+  w.ctx=task?[34,52,71,28,18,61,47,86,39,57][(w.id-1)%10]:0;
+  w.dir='~/Projects/'+name.replace(/ /g,'-');w.branch=pick(['main','main','dev','feature']);w.dirty=state==='working';
+  w.el=el('section','win');w.head=el('div','head');w.label=el('span','name');w.stat=el('span','status');
+  w.x=el('button','close','×');w.term=el('div','term');
+  w.head.append(w.label,w.stat,w.x);w.el.append(w.head,w.term);wall.append(w.el);
+  w.el.onclick=()=>setFocus(w);
+  w.label.title='Double-click to rename';
+  w.label.onclick=()=>{labelHit={w,at:performance.now()}};
+  w.x.setAttribute('aria-label','Close window');
+  w.x.onclick=e=>{e.stopPropagation();close(w)};
+  return w;
+}
+function ask(w){w.state='waiting';w.since=0;w.log.push(['',''],['u','Bash command: npm run migrate'],['s','Do you want to proceed?'],['u','❯ 1. Yes'],['s','  2. No, tell Claude what to do differently'])}
+function fail(w,kind){
+  w.state='error';w.kind=kind;w.since=0;w.tries=1;
+  w.log.push(['',''],...(kind==='api'
+    ?[['u','● API Error: 529 Overloaded'],['s','  ⎿  Stopped. Press Enter to try again.']]
+    :[['u','● Connection lost'],['s','  ⎿  Trying to reconnect. Press Enter to try now.']]));
+}
+function retry(w){w.log.push(['s',w.kind==='api'?'● Trying again':'● Reconnected']);w.state='working';w.wait=1;w.left=Math.max(w.left,60);draw(w);tally()}
+function finish(w){
+  w.log.push(['',''],['s','● Done. The change is in place and ready for you to look at.']);
+  w.state=w===focus?'idle':'done';w.since=0;w.left=0;draw(w);tally();
+}
+function start(w,text,secs){
+  w.log.push(['',''],['u','> '+text],['','']);w.state='working';w.t=0;w.wait=1;
+  w.left=secs||25+Math.floor(Math.random()*40);draw(w);tally();
+}
+// ---- shared status line: same fields, colours and limits as statusline-command.sh ----
+const LIMITS={five:38,seven:54}; // sample numbers
+const cells=p=>{const n=Math.max(0,Math.min(10,Math.floor(p/10+.5)));return '█'.repeat(n)+'░'.repeat(10-n)};
+function drawBar(){
+  const w=focus,c=Math.round(w.ctx),h=$('#here'),br=el('span','g','[');
+  br.append(el('span','rd',w.dirty?'*':''),w.branch+']');
+  h.replaceChildren(br,el('span','c',`[${w.dir}]`),
+    el('span',c<40?'g':c<=65?'y':c<80?'rd':'hot',`[ctx ${cells(c)} ${c}%${c>=80?' COMPACT!':''}]`),
+    el('span','o','[Opus 5.6 ◊ high]'));
+  const rate=(l,p)=>el('span',p<50?'g':p<=80?'y':'rd',`[${l} ${cells(p)} ${Math.round(p)}%]`);
+  $('#acct').replaceChildren(rate('5h',LIMITS.five),rate('7d',LIMITS.seven));
+}
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function draw(w){
+  w.el.dataset.state=w.state;w.el.classList.toggle('focus',w===focus);
+  w.label.textContent=w.name;
+  w.stat.textContent={idle:'idle',working:'working '+clock(w.t),done:'finished '+clock(w.since)+' ago',waiting:'needs an answer',
+    error:w.kind==='api'?'API error':`disconnected, retry ${w.tries} of 10`}[w.state];
+  if(w!==focus&&w.ctx>=80)w.stat.textContent=`ctx ${Math.round(w.ctx)}% · `+w.stat.textContent;
+  if(w===focus)drawBar();
+  if(w.log.length>70)w.log.splice(0,w.log.length-70);
+  const rows=w.log.map(([c,t])=>el('div',c,t));
+  if(w.state==='working')rows.push(el('div',''),el('div','live',`${'✢✳✶✻'[w.t%4]} Working… (${w.t}s · esc to interrupt)`));
+  rows.push(el('div','prompt','> '+w.buf));
+  w.term.replaceChildren(...rows);
+}
+function tally(){const n=wins.filter(w=>['done','waiting','error'].includes(w.state)).length;document.title=(n?`(${n}) `:'')+'Multi Claude concept'}
+function setFocus(w){
+  if(!w)return;const old=focus;focus=w;if(w.state==='done')w.state='idle';
+  if(old&&old!==w&&wins.includes(old))draw(old);draw(w);place();tally();
+}
+function close(w){
+  if(wins.length<2)return;const i=wins.indexOf(w);wins.splice(i,1);w.el.remove();
+  if(w===focus)setFocus(wins[Math.min(i,wins.length-1)]);else{place();tally()}
+}
+function rename(w){
+  if(w.head.querySelector('.rename'))return;
+  const inp=el('input','rename');inp.value=w.name;inp.setAttribute('aria-label','Window name');
+  w.label.style.display='none';w.head.prepend(inp);inp.focus();inp.select();
+  let over=false;
+  const end=save=>{if(over)return;over=true;if(save&&inp.value.trim())w.name=inp.value.trim();inp.remove();w.label.style.display='';draw(w)};
+  inp.onclick=e=>e.stopPropagation();inp.onblur=()=>end(true);
+  inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')end(true);if(e.key==='Escape')end(false)};
+}
+
+// The window moves after the first click, so the second click may land elsewhere: remember which label was hit.
+let labelHit=null;
+wall.addEventListener('click',e=>{
+  const h=labelHit;labelHit=null;
+  if(h&&performance.now()-h.at<450&&wins.includes(h.w)){e.stopPropagation();rename(h.w)}
+},true);
+
+// ---- layout ----
+function put(w,x,y,a,b){const g=2;Object.assign(w.el.style,{left:x+'px',top:y+'px',width:Math.max(0,a-g)+'px',height:Math.max(0,b-g)+'px'})}
+function split(n,r){ // spread n over r rows, extras go to the middle first
+  const out=Array(r).fill(Math.floor(n/r)),mid=(r-1)/2;
+  [...out.keys()].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)).slice(0,n%r).forEach(i=>out[i]++);return out;
+}
+function place(){
+  const W=wall.clientWidth+2,H=wall.clientHeight+2,n=wins.length,small=W<800;
+  if(mode==='rail'&&n>1){
+    const rest=wins.filter(w=>w!==focus);
+    const bw=small?W:W*.62,bh=small?H*.55:H;put(focus,0,0,bw,bh);
+    const cols=rest.length>4?2:1,r=Math.ceil(rest.length/cols),rw=small?W:W-bw,rh=small?H-bh:H,oy=small?bh:0,ox=small?0:bw;
+    rest.forEach((w,i)=>{const row=Math.floor(i/cols),k=Math.min(cols,rest.length-row*cols);put(w,ox+(i%cols)*rw/k,oy+row*rh/r,rw/k,rh/r)});
+    return;
+  }
+  const r=small?Math.ceil(n/2):n<=2?1:n<=6?2:n<=12?3:Math.ceil(n/5);
+  const rows=split(n,r),fi=wins.indexOf(focus);let i=0,y=0;
+  const big=r===1?1:Math.max(.5,.76-.08*(r-1));
+  rows.forEach(k=>{
+    const has=fi>=i&&fi<i+k,h=H*(r===1?1:has?big:(1-big)/(r-1));
+    const wide=k===1?1:Math.max(.5,1-(k-1)*.17);let x=0;
+    for(let j=0;j<k;j++){const w=wins[i+j],a=W*(!has?1/k:i+j===fi?wide:(1-wide)/(k-1));put(w,x,y,a,h);x+=a}
+    i+=k;y+=h;
+  });
+}
+
+// ---- clock ----
+setInterval(()=>{for(const w of wins){
+  if(w.state==='working'){
+    w.t++;w.left--;w.ctx=Math.min(95,w.ctx+.04);w.dirty=true;if(--w.wait<=0){w.log.push(...steps(pick(w.files)));w.wait=1+Math.floor(Math.random()*4)}
+    if(w.left<=0)finish(w);else draw(w);
+  }else if(w.state==='done'){w.since++;draw(w)}
+  else if(w.state==='error'&&w.kind==='net'){if(++w.since%6===0)w.tries++;if(w.tries>10)retry(w);else draw(w)}
+}},1000);
+
+// ---- keyboard: typing goes to the focused window ----
+const nextWaiting=()=>wins.find(w=>w!==focus&&w.state==='waiting')||wins.find(w=>w!==focus&&w.state==='error')||wins.find(w=>w!==focus&&w.state==='done');
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.altKey&&e.key==='Enter'){e.preventDefault();setFocus(nextWaiting());return}
+  if(e.altKey&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();const d=e.key==='ArrowRight'?1:-1;setFocus(wins[(wins.indexOf(focus)+d+wins.length)%wins.length]);return}
+  if(e.key==='F2'){e.preventDefault();rename(focus);return}
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='BUTTON')return;
+  const w=focus;
+  if(w.state==='waiting'){
+    if(e.key==='1'||e.key==='Enter'){e.preventDefault();start(w,'Yes',40)}
+    else if(e.key==='2'){w.log.push(['s','● Stopped. Tell me what to do instead.']);w.state='idle';draw(w);tally()}
+    return;
+  }
+  if(w.state==='error'&&e.key==='Enter'){e.preventDefault();retry(w);return}
+  if(e.key==='Escape'&&w.state==='working'){w.log.push(['r','  ⎿  Interrupted']);w.state='idle';draw(w);return}
+  if(e.key==='Enter'){if(w.buf.trim()&&w.state!=='working'){const t=w.buf;w.buf='';start(w,t)}return}
+  if(e.key==='Backspace')w.buf=w.buf.slice(0,-1);
+  else if(e.key.length===1){e.preventDefault();w.buf+=e.key}else return;
+  draw(w);
+});
+
+// ---- presentation ----
+const byName=n=>wins.find(w=>w.home===n)||wins[0];
+const TOUR=[
+ ['Ten Claude Code sessions, one screen.','The big window is the one you are using. The other nine stay visible in small text.',()=>setFocus(byName('api auth'))],
+ ['Click any window and it grows.','The rest shrink around it, and each one keeps its place so you always know where to look. Try a few.',()=>setFocus(byName('mobile app'))],
+ ['Light means working.','Any other color means it is not working. You can tell without reading a word.',()=>{const w=byName('docs');if(w.state!=='working')start(w,'Add a troubleshooting section',120)}],
+ ['Green means it just finished.','“checkout bug” finished while you were elsewhere. It stays green until you open it.',()=>{const w=byName('checkout bug');if(w===focus)setFocus(byName('mobile app'));if(w.state==='working')finish(w);else{w.state='done';w.since=0;draw(w);tally()}}],
+ ['Amber means it is stuck waiting for you.','“db migration” needs permission to continue. Press 1 to say yes and it goes back to work.',()=>{const w=byName('db migration');if(w.state!=='waiting')ask(w);setFocus(w);tally()}],
+ ['Red means something broke.','“email templates” hit an API error and stopped. “ci pipeline” lost its connection and is retrying by itself. Open one and press Enter to try again.',()=>{setFocus(byName('mobile app'));const a=byName('email templates'),b=byName('ci pipeline');if(a.state!=='error')fail(a,'api');if(b.state!=='error')fail(b,'net');draw(a);draw(b);tally()}],
+ ['One status line for everything.','Your 5h and 7d limits show once, on the right. Folder, branch, context and model on the left follow the big window. A small window shows its context only when it passes 80%.',()=>setFocus(byName('refactor billing'))],
+ ['Two layouts.','Switch with the two icons at the right end of the status line. This one keeps the big window on the left at full height.',()=>setMode('rail')],
+ ['Name each window.','Double-click a label, or press F2 for the big window. The label is the only frame a window has.',()=>rename(focus)],
+ ['Now use it.','Type a task in the big window and press Enter. Alt+Enter jumps to the next window that needs you, Alt+←/→ moves between windows.',()=>{}],
+];
+function show(i,run=true){
+  step=Math.max(0,Math.min(TOUR.length-1,i));const[t,d,act]=TOUR[step];
+  $('#caption').replaceChildren(el('b','',t),' '+d);
+  $('#back').disabled=step===0;$('#back').style.opacity=step?1:.4;
+  $('#next').style.visibility=step===TOUR.length-1?'hidden':'visible';$('#next').textContent=`Next (${step+1} of ${TOUR.length})`;
+  if(run)act();
+}
+function reset(){
+  wins.forEach(w=>w.el.remove());focus=null;
+  wins=SEED.map(s=>{const w=make(...s);w.home=s[0];return w});
+  wins.forEach(draw);show(0);
+}
+const btn=(id,fn)=>$(id).onclick=e=>{e.currentTarget.blur();fn()};
+btn('#next',()=>show(step+1));btn('#back',()=>show(step-1));btn('#reset',reset);
+function setMode(m){mode=m;document.querySelectorAll('.lay button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));if(focus)place()}
+document.querySelectorAll('.lay button').forEach(b=>b.onclick=()=>{b.blur();setMode(b.dataset.mode);try{localStorage.setItem('mc-layout',mode)}catch{}});
+let saved;try{saved=localStorage.getItem('mc-layout')}catch{}
+btn('#add',()=>{const w=make('window '+(uid+1),'','idle',0,['src/index.ts']);wins.push(w);draw(w);w.el.offsetWidth;setFocus(w)});
+new ResizeObserver(place).observe(wall);
+setMode(saved==='rail'?'rail':'inplace');reset();
+</script>
+</body>
+</html>

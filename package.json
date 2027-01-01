@@ -1,0 +1,24 @@
+{
+  "name": "multi-claude",
+  "productName": "Multi Claude",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Many Claude Code terminals in one full-screen window",
+  "main": "src/main.js",
+  "scripts": {
+    "postinstall": "install-electron",
+    "start": "bin/multi-claude",
+    "test": "node --test test/unit.test.mjs",
+    "e2e": "node test/e2e.mjs restart & node test/e2e.mjs states; r=$?; wait $! && exit $r"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.8.3",
+    "node-pty": "^1.1.0"
+  },
+  "bin": {
+    "multi-claude": "bin/multi-claude"
+  },
+  "desktopName": "multi-claude.desktop"
+}
