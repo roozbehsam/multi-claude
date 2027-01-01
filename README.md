@@ -4,6 +4,8 @@
 
 ![Demo: ten sessions on one screen, changing color as they work, finish, ask and fail](docs/demo.gif)
 
+<sub>Recorded from the simulated demo below. The app uses the same layouts and colors with your real sessions.</sub>
+
 **[▶ Try the interactive demo in your browser](https://roozbehsam.github.io/multi-claude/concept.html)** (simulated sessions, nothing to install)
 
 ## Why this exists
@@ -28,12 +30,6 @@ Multi Claude puts every session in one full-screen window. The one you are using
 | 🟧 Amber | Waiting for you: a permission, a question or a password |
 | 🟥 Red | API error, login needed, or disconnected and retrying |
 | ⬛ Dark | Idle |
-
-## The real app
-
-![Ten Claude Code sessions in Multi Claude, with the amber one waiting for an answer](docs/screenshot.png)
-
-<sub>Real Claude Code sessions, running against the fake API from this project's tests. The account limits are sample numbers.</sub>
 
 ## Features
 
