@@ -41,6 +41,8 @@ Multi Claude puts every session in one full-screen window. The one you are using
 - **Attention count.** The window title shows how many sessions need you, and the taskbar entry flashes when a new one does.
 - **Text size.** Make all text bigger or smaller with the A− and A+ buttons or the keyboard. The size is remembered.
 - **Named windows.** Double-click a name to change it. Names, folders and layout are restored the next time you start the app.
+- **Pick up where you left off.** After a restart, each window shows the name and ID of its last Claude session. Double-click the ID to copy it, then run `claude --resume <ID>`. [Needs the status line step](#status-line).
+- **Your own environment variables.** Add and remove them in the settings (the sliders button), for example `ANTHROPIC_API_KEY`. New windows start with them.
 - **Real terminals.** Every window is your normal shell, so other commands work too, and long ones also turn green when they end.
 
 ## Install
@@ -75,7 +77,7 @@ ln -s "$PWD/bin/multi-claude" ~/.local/bin/multi-claude
 
 ### Status line
 
-The colors work without any setup. To also see context use, model and account limits in the bottom bar, add this to `~/.claude/settings.json` with your own path:
+The colors work without any setup. To also see context use, model and account limits in the bottom bar, and to get your sessions back after a restart, add this to `~/.claude/settings.json` with your own path:
 
 ```json
 {
@@ -95,6 +97,32 @@ if [ -n "$MC_STATUS_FILE" ]; then
 fi
 ```
 
+## Use your phone
+
+Leave the PC, keep working from your phone. You see the list of sessions with their colors, open one, answer its questions, send prompts, and start new ones. It is a web page you can add to your home screen, not a terminal app.
+
+The PC and the phone both connect to a small relay on a server, so your PC needs no fixed IP address and no open port. It is off until you turn it on.
+
+**Connect your PC:** press the phone button at the bottom right, type the server's address and password, and scan the code with your phone. Multi Claude remembers the server and connects to it each time it starts.
+
+**Speak instead of typing.** Open a session, tap the microphone, speak English, and tap it again. The text appears in the message box, and nothing is sent until you press Send. The first tap downloads the speech recognizer (about 36 MB) from your server; after that it stays on the phone. Your voice never leaves the phone. Browsers allow the microphone only on `https` addresses.
+
+**Set up a server** (needs Docker). Copy the `relay` folder there, then:
+
+```sh
+cp .env.example .env     # choose a password in it
+docker compose up -d --build
+```
+
+The relay listens on `127.0.0.1:8787`. Put your HTTPS web server in front of it and let it pass WebSocket connections. To try it only inside your home network, set `BIND=0.0.0.0` in `.env`, and use `localhost:8787` as the address on the PC that runs it.
+
+**Several people can share one server.** Give them the address and the password. Each phone reaches only the PC whose code it scanned.
+
+- **Whoever controls the server could control the PCs connected to it.** Messages are encrypted on the way, but not from the server itself. Share it only with people who trust you with that.
+- **A paired phone can run commands on your PC.** Remove a lost phone under the phone button.
+- **The PC has to stay on, with Multi Claude open.** It asks the system not to sleep while phone access is on. Closing a laptop's lid may still put it to sleep.
+- **An open session takes the size of the phone.** Click it or type in it on the PC to take it back.
+
 ## Keys
 
 | Key | Action |
@@ -113,17 +141,20 @@ fi
 
 ## Good to know
 
-- **Quitting stops what is running.** The windows come back next time, but as fresh shells. Run `claude --continue` in one to pick up its last conversation.
-- **It adds no network calls of its own.** It is a terminal: it works out each state from the window title, the text on screen and the running process. Window names and folders are saved on your computer only.
+- **Quitting stops what is running.** The windows come back next time as fresh shells that show the ID of their last Claude session.
+- **It adds no network calls of its own**, unless you turn on [phone access](#use-your-phone). It is a terminal: it works out each state from the window title, the text on screen and the running process. Window names, folders, session IDs and your environment variables are saved on your computer only. The variables are in a file only your user can read, but they are not encrypted.
 - **A Claude Code update can break the colors** if it changes the title or the on-screen text they are read from.
 
 ## Development
 
 ```sh
 npm test        # unit tests
+npm run e2e:phone  # the same with the relay and Chrome as the phone
 npm run e2e     # drives the real app and Claude Code against a fake API, so it uses no quota (needs jq)
 ```
 
 The app is Electron, [xterm.js](https://xtermjs.org/) and [node-pty](https://github.com/microsoft/node-pty). The state rules are in [`src/state.mjs`](src/state.mjs) and the layouts in [`src/layout.mjs`](src/layout.mjs).
+
+Voice input uses [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). `node relay/get-voice.mjs` downloads them for a relay without Docker and for the tests.
 
 <sub>An independent project, not made or endorsed by Anthropic.</sub>

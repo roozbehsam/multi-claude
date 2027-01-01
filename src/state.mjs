@@ -4,6 +4,8 @@ export const initial = { state: 'idle', label: '', since: 0, retrying: false };
 const to = (state, label, now, retrying = false) => ({ state, label, since: now, retrying });
 const SHORT = 3000; // a command that ends sooner is not worth announcing
 
+const LATE = 3000;
+
 // Claude Code (and others) put a spinner in the title while working; Claude shows ✳ when it stops.
 export const titleSays = t => /^[◐◑◒◓⠁-⣿]/u.test(t) ? 'busy' : /^✳/u.test(t) ? 'ready' : null;
 
@@ -23,7 +25,7 @@ export function readScreen(lines) {
 // o: { title: 'busy'|'ready'|null, menu, retry, error, running, raw, secret }, seen: the user is looking at it now
 export function next(s, o, seen, now) {
   const same = (state, label = '') => s.state === state && s.label === label ? s : to(state, label, now);
-  const finish = () => seen ? to('idle', '', now) : to('done', '', now);
+  const finish = () => seen ? { ...to('idle', '', now), ended: now } : to('done', '', now);
   const active = s.state === 'working' || s.state === 'waiting' || s.retrying;
   if (!o.running) return s.state === 'working' && now - s.since >= SHORT || s.retrying ? finish() : active ? to('idle', '', now) : s;
   if (o.title === 'busy') {
@@ -32,7 +34,8 @@ export function next(s, o, seen, now) {
     return s.label === label ? s : to('error', label, s.retrying ? s.since : now, true);
   }
   if (o.title === 'ready') {
-    if (o.menu && (active || s.state === 'done')) return same('waiting', 'needs an answer');
+    // A question can be drawn a moment after the title says it stopped; later than that, it is a menu you opened yourself.
+    if (o.menu && (active || s.state === 'done' || now - s.ended < LATE)) return same('waiting', 'needs an answer');
     return active ? (o.error ? to('error', o.error, now) : finish()) : s;
   }
   if (o.secret) return same('waiting', 'needs a password');
@@ -40,6 +43,14 @@ export function next(s, o, seen, now) {
   return same('working');
 }
 export const onSeen = (s, now) => s.state === 'done' ? to('idle', '', now) : s;
+
+// After a restart each window says which Claude session it had: the name, then the ID alone on its line, easy to double-click and copy.
+const clean = t => String(t || '').replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+export function sessionNote(session, cwd) {
+  if (!session?.id) return [];
+  const { name, dir, id } = session;
+  return [`Last session${name ? ': ' + clean(name) : ''}${dir && dir !== cwd ? ' (in ' + clean(dir) + ')' : ''}`, clean(id)]; // it only resumes from the folder it started in
+}
 
 const ORDER = ['waiting', 'error', 'done'];
 export const needsYou = s => ORDER.includes(s.state) && !s.retrying;

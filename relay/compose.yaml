@@ -1,0 +1,16 @@
+# SERVER_PASSWORD comes from relay/.env (see .env.example).
+# By default only this machine can reach the port: put your HTTPS web server in front of it.
+services:
+  relay:
+    build: .
+    image: multi-claude-relay
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    environment:
+      SERVER_PASSWORD: ${SERVER_PASSWORD:?Set it in the .env file}
+    ports:
+      - "${BIND:-127.0.0.1}:${RELAY_PORT:-8787}:8787"

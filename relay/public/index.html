@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0c0e11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Multi Claude</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="xterm.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="note" role="status" hidden></p>
+
+<section id="pair" class="page" hidden>
+  <img src="icon.png" width="72" alt="">
+  <h1>Connect to your PC</h1>
+  <p>In Multi Claude on your PC, press the phone button. Scan the QR code with your camera, or type the code below it.</p>
+  <form id="pairform">
+    <input id="code" aria-label="Pairing code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+    <button class="main">Connect</button>
+  </form>
+  <p id="pairerror" role="alert"></p>
+</section>
+
+<section id="list" class="page" hidden>
+  <header><h1>Sessions</h1><button id="new" class="main">New</button></header>
+  <ul id="sessions"></ul>
+  <button id="other">Use another PC</button>
+</section>
+
+<section id="view" class="page" hidden>
+  <header><button id="back" aria-label="Back to sessions">‹</button><div><b id="name"></b><span id="state"></span></div></header>
+  <button id="fit" hidden>In use on the PC. Tap to fit it to this phone.</button>
+  <div id="term"></div>
+  <div id="keys"></div>
+  <div id="voice" hidden><div><span role="status"></span><button type="button">Cancel</button></div><progress aria-label="Download" max="1"></progress></div>
+  <form id="compose">
+    <textarea id="text" rows="1" aria-label="Message" placeholder="Message" enterkeyhint="enter"></textarea>
+    <button id="mic" type="button" aria-label="Speak" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.500 3.500 0 0 0 3.500-3.500v-6a3.500 3.500 0 0 0-7 0v6A3.500 3.500 0 0 0 12 15zm6.500-3.500a6.500 6.500 0 0 1-13 0h-1.800a8.300 8.300 0 0 0 7.400 8.200V22h1.800v-2.300a8.300 8.300 0 0 0 7.400-8.200z"/></svg></button>
+    <button class="main" aria-label="Send">Send</button>
+  </form>
+</section>
+
+<dialog id="newbox">
+  <form method="dialog">
+    <h2>New session</h2>
+    <p>Claude Code starts in this folder on your PC.</p>
+    <div id="folders"></div>
+    <input id="folder" aria-label="Folder" placeholder="~/Projects/…" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <div class="row"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="main">Start</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

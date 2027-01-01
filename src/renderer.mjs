@@ -1,7 +1,9 @@
 import { Terminal } from '../node_modules/@xterm/xterm/lib/xterm.mjs';
 import { FitAddon } from '../node_modules/@xterm/addon-fit/lib/addon-fit.mjs';
-import { initial, next, onSeen, titleSays, readScreen, newerLimit, limitNow, needsYou, nextIndex } from './state.mjs';
+import { initial, next, onSeen, titleSays, readScreen, newerLimit, limitNow, needsYou, nextIndex, sessionNote } from './state.mjs';
 import { layout } from './layout.mjs';
+import { startPhone } from './phone.mjs';
+import { startSettings } from './settings.mjs';
 
 const $ = s => document.querySelector(s), wall = $('#wall'), api = window.app;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -27,8 +29,8 @@ const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.flo
 
 // ---- windows ----
 // name: null until you rename it; until then the label follows the folder
-function open({ name, cwd }, at = wins.length) {
-  const w = { id: crypto.randomUUID(), name: name || null, cwd, s: { ...initial }, info: {}, proc: { running: false }, title: null, titleAt: 0 };
+function open({ name, cwd, session }, at = wins.length) {
+  const w = { id: crypto.randomUUID(), name: name || null, cwd, session: session || null, s: { ...initial }, info: {}, proc: { running: false }, title: null, titleAt: 0 };
   w.el = el('section', 'win'); w.head = el('div', 'head'); w.label = el('span', 'name'); w.stat = el('span', 'status'); w.x = el('button', 'close', '×'); w.body = el('div', 'term');
   w.head.append(w.label, w.stat, w.x); w.el.append(w.head, w.body); wall.append(w.el);
   w.label.title = 'Double-click to rename'; w.x.title = 'Close (Ctrl+Shift+W)'; w.x.tabIndex = -1;
@@ -48,6 +50,7 @@ function open({ name, cwd }, at = wins.length) {
     if (e.target === w.x || e.target.closest('.rename')) return;
     const hit = labelHit; labelHit = e.target === w.label ? { w, at: e.timeStamp } : null;
     if (hit && e.timeStamp - hit.at < 450 && wins.includes(hit.w)) { stop(e); labelHit = null; return rename(hit.w); }
+    phone.takeBack(w);
     if (w !== focus) { stop(e); setFocus(w); } else if (w.head.contains(e.target)) { e.preventDefault(); w.term.focus(); }
   }, true);
   w.x.onclick = () => close(w);
@@ -57,7 +60,9 @@ function open({ name, cwd }, at = wins.length) {
 let labelHit = null; // the window moves on the first click, so the second may land elsewhere
 const stop = e => { e.preventDefault(); e.stopPropagation(); };
 
-function start(w) { api.create({ id: w.id, cwd: w.cwd, cols: w.term.cols, rows: w.term.rows }); w.started = true; }
+function start(w) {
+  for (const line of sessionNote(w.session, w.cwd)) w.term.write(`\x1b[2m${line}\x1b[0m\r\n`);
+  api.create({ id: w.id, cwd: w.cwd, cols: w.term.cols, rows: w.term.rows }); w.started = true; }
 const openNew = () => setFocus(open({ cwd: focus?.cwd || home }, focus ? wins.indexOf(focus) + 1 : undefined));
 async function close(w) {
   if (['working', 'waiting'].includes(w.s.state) && !await api.confirm(`Close “${nameOf(w)}”?`, 'Something is still running in this window. It will stop.', 'Close')) return;
@@ -65,7 +70,7 @@ async function close(w) {
 }
 function remove(w) {
   const i = wins.indexOf(w); if (i < 0) return;
-  wins.splice(i, 1); w.term.dispose(); w.el.remove();
+  wins.splice(i, 1); phone.closed(w); w.term.dispose(); w.el.remove();
   if (!wins.length) { save(); return api.quit(); } // like any terminal: the last one closes the app
   if (w === focus) { focus = null; if (wins.length) setFocus(wins[Math.min(i, wins.length - 1)]); }
   place(); drawBar(); report(); save();
@@ -84,7 +89,7 @@ function rename(w) {
   i.onblur = () => end(true);
   i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); };
 }
-const save = () => ready && api.save({ mode, font, focus: wins.indexOf(focus), windows: wins.map(w => ({ name: w.name, cwd: w.cwd })) });
+const save = () => ready && api.save({ mode, font, focus: wins.indexOf(focus), windows: wins.map(w => ({ name: w.name, cwd: w.cwd, session: w.session })) });
 
 // ---- drawing ----
 function set(w, s) {
@@ -96,7 +101,7 @@ function draw(w) {
   if (w.el.dataset.state !== state) { w.el.dataset.state = state; w.term.options.theme = THEMES[state]; }
   w.el.classList.toggle('focus', w === focus);
   w.label.textContent = nameOf(w);
-  w.stat.textContent = (w !== focus && ctx >= 80 ? `ctx ${Math.round(ctx)}% · ` : '') + (state === 'idle' ? 'idle' : state === 'working' ? 'working ' + clock(t) : state === 'done' ? `finished ${clock(t)} ago` : label);
+  w.stat.textContent = (phone.sizeFor(w) ? 'on your phone · ' : '') + (w !== focus && ctx >= 80 ? `ctx ${Math.round(ctx)}% · ` : '') + (state === 'idle' ? 'idle' : state === 'working' ? 'working ' + clock(t) : state === 'done' ? `finished ${clock(t)} ago` : label);
 }
 function place() {
   const W = wall.clientWidth + GAP, H = wall.clientHeight + GAP;
@@ -104,8 +109,9 @@ function place() {
     const w = wins[i], x = Math.round(r.x), y = Math.round(r.y), size = (w === focus ? BIG : SMALL) * font / 100;
     Object.assign(w.el.style, { left: x + 'px', top: y + 'px', width: Math.round(r.x + r.w) - x - GAP + 'px', height: Math.round(r.y + r.h) - y - GAP + 'px' });
     if (w.term.options.fontSize !== size) { w.term.options.fontSize = size; w.term.options.lineHeight = w === focus ? 1.15 : 1; }
-    const { cols, rows } = w.term; w.fit.fit();
-    if (!w.started) start(w); else if (cols !== w.term.cols || rows !== w.term.rows) api.resize(w.id, w.term.cols, w.term.rows);
+    const { cols, rows } = w.term, f = phone.sizeFor(w); // a phone that has this window open decides its size
+    if (f) w.term.resize(f.cols, f.rows); else w.fit.fit();
+    if (!w.started) start(w); else if (cols !== w.term.cols || rows !== w.term.rows) { api.resize(w.id, w.term.cols, w.term.rows); phone.resized(w); }
   });
 }
 function report(flash = false) { api.attention(wins.filter(w => needsYou(w.s)).length, wins.filter(w => ['working', 'waiting'].includes(w.s.state) || w.s.retrying).length, flash); }
@@ -131,7 +137,7 @@ async function git() { const w = focus; if (!w) return; w.git = await api.git(w.
 
 // ---- events ----
 const byId = id => wins.find(w => w.id === id);
-api.ondata((id, d) => byId(id)?.term.write(d));
+api.ondata((id, d) => { const w = byId(id); if (w) { w.term.write(d); phone.output(w, d); } });
 api.onexit(id => { const w = byId(id); if (w) remove(w); });
 api.onpoll((id, p) => {
   const w = byId(id); if (!w) return;
@@ -143,16 +149,18 @@ api.onstatus((id, j) => {
   const w = byId(id); if (!w) return;
   const model = j.model?.display_name, effort = j.effort?.level;
   w.info = { cwd: j.cwd, ctx: j.context_window?.used_percentage, model: model && effort ? `${model} ◊ ${effort}` : model };
+  if (j.resumable && (j.session_id !== w.session?.id || (j.session_name || '') !== w.session.name)) { w.session = { id: j.session_id, name: j.session_name || '', dir: j.workspace?.project_dir || j.cwd }; save(); }
   for (const k of ['five_hour', 'seven_day']) limits[k] = newerLimit(limits[k], j.rate_limits?.[k]);
   draw(w); drawBar(); if (w === focus) git();
 });
 function screen(w) { const b = w.term.buffer.active, out = []; for (let i = b.baseY; i < b.baseY + w.term.rows; i++) out.push(b.getLine(i)?.translateToString(true) ?? ''); while (out.length && !out.at(-1).trim()) out.pop(); return out; }
+const seen = w => w === focus && document.hasFocus() || phone.watching(w);
 function look(w) {
   if (!wins.includes(w)) return;
   const now = Date.now();
   if (w.title && w.proc.running) {
-    if (w.title === 'busy' || now - w.titleAt >= SETTLE) set(w, next(w.s, { ...w.proc, title: w.title, ...readScreen(screen(w)) }, w === focus && document.hasFocus(), now));
-  } else set(w, next(w.s, { ...w.proc, title: null }, w === focus && document.hasFocus(), now));
+    if (w.title === 'busy' || now - w.titleAt >= SETTLE) set(w, next(w.s, { ...w.proc, title: w.title, ...readScreen(screen(w)) }, seen(w), now));
+  } else set(w, next(w.s, { ...w.proc, title: null }, seen(w), now));
   draw(w); if (w === focus) drawBar();
 }
 setInterval(git, 5000);
@@ -161,6 +169,7 @@ addEventListener('focus', () => { if (focus) set(focus, onSeen(focus.s, Date.now
 // ---- keys ---- (returns false when the key is ours, so the terminal ignores it)
 function keys(e, w) {
   const k = e.key.toLowerCase(), cs = e.ctrlKey && e.shiftKey && !e.altKey, down = e.type === 'keydown';
+  if (down) phone.takeBack(w);
   const act = fn => { e.preventDefault(); if (down) fn(); return false; };
   if (e.key === 'F2') return act(() => rename(w));
   if (e.key === 'F3') return act(() => { const i = nextIndex(wins.map(x => x.s), wins.indexOf(focus)); if (i >= 0) setFocus(wins[i]); });
@@ -193,6 +202,12 @@ function setFont(p) {
 $('#smaller').onclick = () => setFont(font - 10);
 $('#bigger').onclick = () => setFont(font + 10);
 $('#add').onclick = openNew;
+
+const phone = startPhone({ api, el, $, byId, nameOf, place, windows: () => wins, home: () => home, refocus: () => focus?.term.focus(),
+  looked: w => set(w, onSeen(w.s, Date.now())), redraw: draw,
+  openIn: cwd => { const w = open({ cwd }); place(); save(); return w; } });
+
+startSettings({ api, el, $, refocus: () => focus?.term.focus() });
 
 const { saved, home: h } = await api.load();
 home = h; await document.fonts.ready;

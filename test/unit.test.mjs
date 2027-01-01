@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initial, next, onSeen, titleSays, readScreen, newerLimit, limitNow, nextIndex } from '../src/state.mjs';
+import { initial, next, onSeen, titleSays, readScreen, newerLimit, limitNow, nextIndex, sessionNote } from '../src/state.mjs';
+import { createRequire } from 'node:module';
+const { address } = createRequire(import.meta.url)('../src/phone-link.js');
+import { check, split } from '../src/settings.mjs';
 import { layout } from '../src/layout.mjs';
 const R = '─'.repeat(40), box = [R, '❯ ', R, '  ⏸ manual mode on'];
 const go = (steps, seen = false, s = initial) => steps.reduce((s, [now, o]) => next(s, { running: true, raw: true, ...o }, seen, now), s);
@@ -17,6 +20,8 @@ test('Claude: works, finishes, asks, fails', () => {
   assert.equal(go([[1, busy], [2, { ...ready, menu: true }]]).state, 'waiting');
   assert.equal(go([[1, busy], [2, { ...ready, menu: true }], [3, busy]]).state, 'working');
   assert.equal(go([[1, ready], [2, { ...ready, menu: true }]]).state, 'idle'); // a menu you opened yourself
+  assert.equal(go([[1, busy], [2, ready], [1002, { ...ready, menu: true }]], true).state, 'waiting'); // drawn late, while you look
+  assert.equal(go([[1, busy], [2, ready], [9000, { ...ready, menu: true }]], true).state, 'idle');
   assert.equal(go([[1, busy], [2, { ...ready, error: 'API error' }], [3, { ...ready, error: 'API error' }]]).label, 'API error');
   const r = go([[1, busy], [2, { ...busy, retry: { net: true, n: 4, of: 10 } }]]); assert.equal(r.label, 'disconnected, retry 4 of 10'); assert.ok(r.retrying);
   assert.equal(go([[3, busy]], false, r).state, 'working');
@@ -57,4 +62,22 @@ test('layouts fill the screen without overlap and the focused window is biggest'
     assert.equal(area.indexOf(Math.max(...area)), n === 1 ? 0 : f);
     for (const a of r) assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w < 1920.01 && a.y + a.h < 1000.01);
   }
+});
+test('server addresses for phone access', () => {
+  assert.equal(address(' remote.example.com/ '), 'https://remote.example.com');
+  assert.equal(address('192.168.1.5:8787'), 'http://192.168.1.5:8787');
+  for (const bad of ['', 'http://example.com', 'ftp://x.com', 'http://10.evil.com', 'http://localhost.evil.com']) assert.throws(() => address(bad), bad);
+});
+test('the note about the last session', () => {
+  const id = '00000000-1111-4222-8333-444444444444';
+  assert.deepEqual(sessionNote({ id, name: 'Fix login', dir: '/a' }, '/a'), ['Last session: Fix login', id]);
+  assert.deepEqual(sessionNote({ id, name: '', dir: '/b' }, '/a'), ['Last session (in /b)', id]);
+  assert.deepEqual(sessionNote({ id: id + '\x1b[2J', name: 'a\nb' }, '/a'), ['Last session: ab', id + '[2J']);
+  assert.deepEqual(sessionNote(null, '/a'), []);
+});
+test('environment variables', () => {
+  assert.deepEqual(check([['A_1', 'x y'], [' B ', ''], ['', '']]), { vars: { A_1: 'x y', B: '' } });
+  assert.deepEqual(check([]), { vars: {} });
+  for (const bad of [[['1A', 'x']], [['A-B', 'x']], [['', 'x']], [['A', '1'], ['A', '2']]]) assert.ok(check(bad).problem);
+  assert.deepEqual(split("export TOKEN='a=b c'\n"), ['TOKEN', 'a=b c']); assert.deepEqual(split('A="x"'), ['A', 'x']); assert.equal(split('TOKEN'), null);
 });

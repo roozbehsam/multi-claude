@@ -79,11 +79,28 @@ try {
     await ctrl('0', 'Digit0', 48); await sized('Ctrl+0 resets it', '15.5px,13px,28');
     await js(`document.querySelector('#smaller').click()`); await ctrl('-', 'Minus', 189); await sized('A− and Ctrl+- make text smaller', '12.4px,10.4px,22');
     await ctrl('0', 'Digit0', 48); for (let i = 0; i < 5; i++) await ctrl('=', 'Equal', 187); await shot('bigger.png');
+    await type('auth v2', 'claude'); await until('claude runs', 'auth v2', t => t.text.includes('Claude Code v'), 20000); await wait(1500);
+    if ((await tiles()).find(t => t.name === 'auth v2').text.includes('Make auto mode')) await key('Escape');
+    await type('auth v2', 'hello'); await until('claude replies', 'auth v2', t => t.text.includes('Reply from')); await wait(2000);
     await quit(); await launch(); await wait(1500);
     await sized('keeps the text size', '23.25px,19.5px,42');
     await until('keeps the name', 'auth v2', t => t.state === 'idle');
+    await until('shows the last session and types nothing', 'auth v2', t => /Last session[^\n]*\n\s*[0-9a-f]{8}-[0-9a-f-]{27}\s*\n/.test(t.text) && /[$#%❯➜]\s*$/.test(t.text) && !/--resume|Claude Code v/.test(t.text) && t.state === 'idle');
+    await shot('resume.png'); const id = (await tiles()).find(t => t.name === 'auth v2').text.match(/[0-9a-f]{8}-[0-9a-f-]{27}/)[0];
+    await type('auth v2', 'claude --resume ' + id); await until('that ID brings the conversation back', 'auth v2', t => t.text.includes('Claude Code v') && t.text.includes('Reply from'), 20000);
+    await until('a window without a session stays plain', 'checkout bug', t => !/Last session/.test(t.text));
     await type('checkout bug', 'pwd'); await until('keeps the folder', 'checkout bug', t => /\/work\n/.test(t.text));
+    const ok = (what, good, got = '') => { if (!good) failed++; console.log(good ? 'ok   ' : 'FAIL ', what, good ? '' : got); };
+    const fill = (name, value) => js(`(()=>{document.querySelector('#envadd').click();const i=document.querySelectorAll('#envlist .env:last-child input');i[0].value=${JSON.stringify(name)};i[1].value=${JSON.stringify(value)}})()`), save = () => js(`document.querySelector('#setform').requestSubmit()`), openSet = async () => { await js(`document.querySelector('#settings').click()`); await wait(300); };
+    await openSet(); ok('settings start without variables', await js(`document.querySelector('#setbox').open && !document.querySelector('.env')`));
+    await fill('MC TEST', 'x'); await save(); await wait(200); ok('a bad name is explained', await js(`document.querySelector('#setbox').open && /not a valid name/.test(document.querySelector('#envproblem').textContent)`));
+    await js(`document.querySelector('.env button:last-child').click()`); await fill('MC_TEST', "it's $HOME"); await fill('MC_TWO', '2'); await shot('settings.png'); await save(); await wait(300);
+    ok('saved, readable only by you', await js(`!document.querySelector('#setbox').open`) && (fs.statSync(data + '/env.json').mode & 0o777) === 0o600);
     await js(`document.querySelector('#add').click()`); await until('+ opens a shell in the same folder', 'work', t => t.focus);
+    await type('work', 'echo "[$MC_TEST|$MC_TWO]"'); await until('a new window has the variables', 'work', t => t.text.includes("[it's $HOME|2]"));
+    await type('checkout bug', 'echo "[$MC_TWO]"'); await until('an open window keeps what it had', 'checkout bug', t => /^\[\]/m.test(t.text));
+    await openSet(); ok('the variables are kept', await js(`[...document.querySelectorAll('.env input:first-child')].map(i=>i.value).join()`) === 'MC_TEST,MC_TWO');
+    await js(`document.querySelector('.env button:last-child').click()`); await save(); await wait(300); ok('and can be removed', fs.readFileSync(data + '/env.json', 'utf8').replace(/\s/g, '') === '{"MC_TWO":"2"}');
     await quit();
   } else {
   await type('checkout bug', 'later'); await type('db migration', 'tool'); await type('search', 'slow');

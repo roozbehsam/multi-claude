@@ -13,12 +13,32 @@
   <div id="here"></div><div id="acct"></div>
   <div class="tools">
     <button id="add" title="New window (Ctrl+Shift+T)" aria-label="New window"><svg viewBox="0 0 20 13"><path d="M9 1h2v4.5h4.5v2H11V12H9V7.500H4.500v-2H9z"/></svg></button>
+    <button id="phone" title="Use your phone" aria-label="Use your phone"><svg viewBox="0 0 20 13"><path fill-rule="evenodd" d="M7 0h6a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V1a1 1 0 0 1 1-1zM7.300 1.500v8.500h5.400V1.500zM9 11h2v1H9z"/></svg></button>
+    <button id="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 13"><path d="M2 1.500h7V0h3v1.500h6v1.500h-6v1.500H9V3H2zM2 5.750h2V4.250h3v1.500h11v1.500H7v1.500H4v-1.500H2zM2 10h9V8.500h3V10h4v1.500h-4V13h-3v-1.500H2z"/></svg></button>
     <button id="smaller" class="text" title="Smaller text (Ctrl+-)" aria-label="Smaller text">A−</button>
     <button id="bigger" class="text" title="Bigger text (Ctrl++)" aria-label="Bigger text">A+</button>
     <button data-mode="inplace" title="Grow in place" aria-label="Grow in place"><svg viewBox="0 0 20 13"><path d="M0 0h4v8H0zM5 0h10v8H5zM16 0h4v8h-4zM0 9h6v4H0zM7 9h6v4H7zM14 9h6v4h-6z"/></svg></button>
     <button data-mode="rail" title="Big on the left" aria-label="Big on the left"><svg viewBox="0 0 20 13"><path d="M0 0h12v13H0zM13 0h7v3.6h-7zM13 4.7h7v3.6h-7zM13 9.4h7V13h-7z"/></svg></button>
   </div>
 </footer>
+<dialog id="phonebox" class="box" aria-labelledby="phonetitle">
+  <header><h2 id="phonetitle">Use your phone</h2><button id="phoneclose" aria-label="Close">×</button></header>
+  <form id="phoneform"><label for="phoneurl">Server address</label><input id="phoneurl" placeholder="remote.example.com" spellcheck="false"><label for="phonepass">Server password</label><div><input id="phonepass" type="password" autocomplete="off"><button id="phonego">Connect</button></div></form>
+  <p id="phonestatus" role="status"></p>
+  <div id="phonepair" hidden><div id="phoneqr"></div><div><p>Scan this with your phone's camera, or open <b id="phonelink"></b> and type</p><p id="phonecode"></p><p id="phoneleft"></p><button id="phonenew">New code</button></div></div>
+  <div id="phonelist"></div>
+</dialog>
+<dialog id="setbox" class="box" aria-labelledby="settitle">
+  <header><h2 id="settitle">Settings</h2><button id="setclose" aria-label="Close">×</button></header>
+  <form id="setform">
+    <h3>Environment variables</h3>
+    <p>Every window you open from now on gets these. Windows that are already open keep what they have.</p>
+    <div id="envlist"></div>
+    <button id="envadd" type="button">Add variable</button>
+    <p id="envproblem" role="alert"></p>
+    <div class="row"><button id="setcancel" type="button">Cancel</button><button type="submit">Save</button></div>
+  </form>
+</dialog>
 <script type="module" src="renderer.mjs"></script>
 </body>
 </html>

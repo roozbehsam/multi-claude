@@ -1,0 +1,16 @@
+{
+  "name": "multi-claude-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connects a phone to Multi Claude on a PC",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "ws": "^8.23.4"
+  }
+}

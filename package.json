@@ -9,13 +9,17 @@
     "postinstall": "install-electron",
     "start": "bin/multi-claude",
     "test": "node --test test/unit.test.mjs",
-    "e2e": "node test/e2e.mjs restart & node test/e2e.mjs states; r=$?; wait $! && exit $r"
+    "e2e": "node test/e2e.mjs restart & node test/e2e.mjs states; r=$?; wait $! && exit $r",
+    "e2e:phone": "node test/phone.mjs gate & a=$!; node test/phone.mjs links & b=$!; node test/phone.mjs voice & c=$!; node test/phone.mjs work; r=$?; for p in $a $b $c; do wait $p || r=1; done; exit $r"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-serialize": "^0.14.0",
     "@xterm/xterm": "^6.0.0",
     "electron": "^45.8.3",
-    "node-pty": "^1.1.0"
+    "node-pty": "^1.1.0",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.4"
   },
   "bin": {
     "multi-claude": "bin/multi-claude"
